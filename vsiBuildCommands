@@ -1,0 +1,68 @@
+
+
+add component -type Python -name simulator
+add component -type Python -name controller
+add component -type Python -name plotter
+
+
+set workspaceDir .
+set digitalTwinName lineFollowDemo
+
+set totalSimTime 70 s
+set simulationStep 0.001 s
+
+
+add port -componentName simulator  -name ethPort -gateway python2DtEthernet
+add port -componentName controller -name ethPort -gateway python2DtEthernet
+add port -componentName plotter    -name ethPort -gateway python2DtEthernet
+
+
+
+config port -componentName simulator  -portName ethPort -macAddress 12:34:56:78:9A:AA -ipAddress 192.168.1.1
+config port -componentName controller -portName ethPort -macAddress 12:34:56:78:9A:AB -ipAddress 192.168.1.2
+config port -componentName plotter    -portName ethPort -macAddress 12:34:56:78:9A:AC -ipAddress 192.168.1.3
+
+
+# controller ↔ simulator
+
+add portSocket -componentName controller -portName ethPort -ipPortNum 5001 -socketType server -protocol tcpIp
+add portSocket -componentName simulator  -portName ethPort -ipPortNum 5001 -socketType client -protocol tcpIp
+
+# controller ↔ plotter
+
+add portSocket -componentName controller -portName ethPort -ipPortNum 5002 -socketType server -protocol tcpIp
+add portSocket -componentName plotter    -portName ethPort -ipPortNum 5002 -socketType client -protocol tcpIp
+
+# simulator ↔ plotter
+
+add portSocket -componentName simulator  -portName ethPort -ipPortNum 5003 -socketType server -protocol tcpIp
+add portSocket -componentName plotter    -portName ethPort -ipPortNum 5003 -socketType client -protocol tcpIp
+
+
+
+define componentSignals -componentName simulator  -signals "[x:double:output,y:double:output,theta:double:output,v:double:input,omega:double:input]"
+
+define componentSignals -componentName controller -signals "[x:double:input,y:double:input,theta:double:input,v:double:output,omega:double:output]"
+
+define componentSignals -componentName plotter    -signals "[x:double:input,y:double:input]"
+
+
+
+# simulator → controller
+
+connect signals -sourceSignal simulator.x -destSignal controller.x -sourcePortName ethPort -destPortName ethPort
+connect signals -sourceSignal simulator.y -destSignal controller.y -sourcePortName ethPort -destPortName ethPort
+connect signals -sourceSignal simulator.theta -destSignal controller.theta -sourcePortName ethPort -destPortName ethPort
+
+# controller → simulator
+
+connect signals -sourceSignal controller.v -destSignal simulator.v -sourcePortName ethPort -destPortName ethPort
+connect signals -sourceSignal controller.omega -destSignal simulator.omega -sourcePortName ethPort -destPortName ethPort
+
+# simulator → plotter
+
+connect signals -sourceSignal simulator.x -destSignal plotter.x -sourcePortName ethPort -destPortName ethPort
+connect signals -sourceSignal simulator.y -destSignal plotter.y -sourcePortName ethPort -destPortName ethPort
+
+
+generate
